@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="th" xmlns:mso="urn:schemas-microsoft-com:office:office" xmlns:msdt="uuid:C2F41010-65B3-11d1-A29F-00AA00C14882">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Demand Allocation Planner</title>
+    <link rel="stylesheet" href="styles.css?v=16" />
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  
+<!--[if gte mso 9]><xml>
+<mso:CustomDocumentProperties>
+<mso:_dlc_DocId msdt:dt="string">KHRQNJ5WDJHY-2013423826-6299</mso:_dlc_DocId>
+<mso:_dlc_DocIdItemGuid msdt:dt="string">67a2dc1a-f82b-460f-86c4-d8dfe1b2b461</mso:_dlc_DocIdItemGuid>
+<mso:_dlc_DocIdUrl msdt:dt="string">https://tatasteelthailand.sharepoint.com/sites/SCM-FileShare/_layouts/15/DocIdRedir.aspx?ID=KHRQNJ5WDJHY-2013423826-6299, KHRQNJ5WDJHY-2013423826-6299</mso:_dlc_DocIdUrl>
+</mso:CustomDocumentProperties>
+</xml><![endif]-->
+</head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <div>
+          <h1>Demand Allocation Planner</h1>
+          <p>Upload Demand รายเดือน วางแผน Lot และบันทึก ledger การจัดสรร</p>
+        </div>
+        <div class="top-actions">
+          <span id="syncStatus"></span>
+          <button class="ghost" id="syncNowBtn" type="button">ดึงข้อมูลล่าสุด</button>
+          <button class="ghost" id="exportJsonBtn" type="button">Export JSON</button>
+          <button class="danger ghost" id="resetBtn" type="button">ล้างข้อมูลในเครื่อง</button>
+        </div>
+      </header>
+
+      <nav class="tabs" aria-label="Main navigation">
+        <button class="tab active" data-view="dashboard" type="button">Dashboard</button>
+        <button class="tab" data-view="upload" type="button">Upload Demand</button>
+        <button class="tab" data-view="lot" type="button">สร้าง Lot</button>
+        <button class="tab" data-view="history" type="button">ประวัติ</button>
+      </nav>
+
+      <main>
+        <section class="view active" id="dashboardView">
+          <div class="section-head">
+            <div>
+              <h2>เดือนปัจจุบัน</h2>
+              <p>ระบบทดลองนี้เก็บข้อมูลใน browser ก่อนเชื่อม SharePoint</p>
+            </div>
+            <label class="field compact">
+              <span>เดือน</span>
+              <input id="dashboardMonth" type="month" />
+            </label>
+          </div>
+
+          <div class="metrics-grid" id="dashboardMetrics"></div>
+
+          <div class="panel-stack">
+            <section class="panel">
+              <div class="panel-head">
+                <h3>Demand ตามขนาด</h3>
+                <button class="ghost" data-nav="upload" type="button">Upload</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>ขนาด</th>
+                      <th>Project</th>
+                      <th>Retail</th>
+                      <th>Direct</th>
+                      <th>Export</th>
+                      <th>CAB</th>
+                      <th>รวม</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dashboardDemandRows"></tbody>
+                </table>
+              </div>
+              <div class="pager" id="dashboardDemandRowsPager"></div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <h3>Lot ล่าสุด</h3>
+                <button class="ghost" data-nav="lot" type="button">สร้าง Lot ใหม่</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Lot</th>
+                      <th>ขนาด</th>
+                      <th>จำนวนจริง</th>
+                      <th>ในประเทศ</th>
+                      <th>SCM</th>
+                      <th>สถานะ</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dashboardLotRows"></tbody>
+                </table>
+              </div>
+              <div class="pager" id="dashboardLotRowsPager"></div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="uploadView">
+          <div class="section-head">
+            <div>
+              <h2>Upload Demand รายเดือน</h2>
+              <p>Upload ไฟล์ Excel/CSV หรือ paste ตารางจาก Excel</p>
+            </div>
+            <label class="field compact">
+              <span>เดือนของ Demand</span>
+              <input id="demandMonth" type="month" />
+            </label>
+          </div>
+
+          <div class="upload-grid">
+            <section class="panel">
+              <div
+                class="dropzone"
+                id="dropzone"
+                tabindex="0"
+                role="button"
+                aria-label="Upload demand file"
+              >
+                <input id="demandFile" type="file" accept=".xlsx,.csv,.tsv,.txt" />
+                <strong>ลากไฟล์ Demand มาวางที่นี่</strong>
+                <span>รองรับ .xlsx, .csv, .tsv และข้อความที่ copy จาก Excel</span>
+              </div>
+              <div class="actions">
+                <button id="loadSampleBtn" type="button">Load ตัวอย่าง 16mm</button>
+                <button class="ghost" id="clearPreviewBtn" type="button">ล้าง Preview</button>
+              </div>
+              <label class="field">
+                <span>วางข้อมูลจาก Excel</span>
+                <textarea
+                  id="pasteDemand"
+                  rows="10"
+                  placeholder="วางตาราง Demand Monthly ที่ copy จาก Excel ที่นี่"
+                ></textarea>
+              </label>
+              <div class="actions">
+                <button id="previewPasteBtn" type="button">แสดงตัวอย่างข้อมูลที่วาง</button>
+                <button id="importPreviewBtn" type="button" disabled>นำเข้าข้อมูล</button>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <h3>ตัวอย่างข้อมูลนำเข้า</h3>
+                <span class="status-pill" id="previewStatus">ยังไม่มี Preview</span>
+              </div>
+              <div class="summary-strip" id="previewSummary"></div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>โรงงาน</th>
+                      <th>ขนาด</th>
+                      <th>Grade</th>
+                      <th>ความยาว</th>
+                      <th>รหัส</th>
+                      <th>Project</th>
+                      <th>Retail</th>
+                      <th>Direct</th>
+                      <th>Export</th>
+                      <th>CAB SCSC</th>
+                      <th>CAB NTS</th>
+                    </tr>
+                  </thead>
+                  <tbody id="previewRows"></tbody>
+                </table>
+              </div>
+              <div class="pager" id="previewRowsPager"></div>
+              <div class="notice" id="previewNotice">
+                ยังไม่มีข้อมูล preview
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <section class="view" id="lotView">
+          <div class="section-head">
+            <div>
+              <h2>สร้าง Lot</h2>
+              <p>User สร้าง Lot แล้วระบบคำนวณ allocation และ ledger ให้</p>
+            </div>
+            <span class="status-pill">ระบบคำนวณ Phase 2</span>
+          </div>
+
+          <div class="lot-layout">
+            <section class="panel">
+              <div class="form-grid">
+                <label class="field">
+                  <span>เดือน</span>
+                  <input id="lotMonth" type="month" />
+                </label>
+                <label class="field wide">
+                  <span>ขนาด (Dia) — เลือกได้หลายขนาดถ้าผลิตพร้อมกันในล็อตเดียว</span>
+                  <div id="lotDiaOptions" class="dia-checklist"></div>
+                </label>
+                <label class="field">
+                  <span>วันเริ่มผลิต</span>
+                  <input id="productionStart" type="date" />
+                </label>
+                <label class="field">
+                  <span>วันสิ้นสุดผลิต (ถ้าผลิตวันเดียวไม่ต้องกรอก)</span>
+                  <input id="productionEnd" type="date" />
+                </label>
+                <label class="field wide">
+                  <span>เลขที่ Lot (สร้างอัตโนมัติจากวันที่ผลิต)</span>
+                  <input id="lotNo" type="text" readonly placeholder="เลือกวันเริ่มผลิตก่อน" />
+                </label>
+                <label class="field">
+                  <span>จำนวน Lot โดยประมาณ (ใช้คำนวณคำแนะนำเท่านั้น)</span>
+                  <input id="lotQty" type="number" min="0" step="1" value="2700" />
+                </label>
+                <label class="field">
+                  <span>จำนวน Export</span>
+                  <input id="exportQty" type="number" min="0" step="1" value="30" />
+                </label>
+                <label class="field">
+                  <span>จำนวน CAB SCSC</span>
+                  <input id="cabScscQty" type="number" min="0" step="1" value="282" />
+                </label>
+                <label class="field">
+                  <span>จำนวน CAB NTS</span>
+                  <input id="cabNtsQty" type="number" min="0" step="1" value="0" />
+                </label>
+                <label class="field">
+                  <span>แผนสำรอง SCM</span>
+                  <input id="bufferPlanQty" type="number" min="0" step="1" value="388" />
+                </label>
+                <label class="field">
+                  <span>การปัดเศษ</span>
+                  <select id="roundingIncrement">
+                    <option value="1">1 ตัน</option>
+                    <option value="5">5 ตัน</option>
+                    <option value="10" selected>10 ตัน</option>
+                    <option value="25">25 ตัน</option>
+                    <option value="50">50 ตัน</option>
+                  </select>
+                </label>
+                <label class="field wide">
+                  <span>หมายเหตุ</span>
+                  <input id="lotNote" type="text" placeholder="เหตุผลการปัดเลขหรือกัน SCM" />
+                </label>
+              </div>
+
+              <div class="calc-strip" id="lotCalcStrip"></div>
+              <div class="actions">
+                <button class="ghost" id="suggestLotBtn" type="button">รีเซ็ตกลับเป็นคำแนะนำ</button>
+                <button id="confirmLotBtn" type="button" disabled>ยืนยัน Lot (แผน)</button>
+                <button class="ghost" id="finalConfirmLotBtn" type="button" hidden>ยืนยัน Lot (ปิด Lot สมบูรณ์)</button>
+              </div>
+            </section>
+
+            <section class="panel">
+              <div class="panel-head">
+                <h3>ขอบเขต Demand</h3>
+                <span id="scopeLabel" class="status-pill">ยังไม่เลือกเดือน/ขนาด</span>
+              </div>
+              <div class="summary-strip" id="scopeSummary"></div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>ช่องทาง</th>
+                      <th>Demand</th>
+                      <th>รับแล้ว</th>
+                      <th>สัดส่วน</th>
+                      <th>เป้าหมาย</th>
+                      <th>ส่วนต่าง</th>
+                    </tr>
+                  </thead>
+                  <tbody id="scopeRows"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <section class="panel" id="lotOverviewPanel" hidden>
+            <div class="panel-head">
+              <h3>ภาพรวม Lot</h3>
+              <span id="lotOverviewStatus"></span>
+            </div>
+            <p>Quota คือยอดโควต้าตั้งต้น ส่วน Rev.1, Rev.2, ... คือยอดที่ได้รับจริงต่อ Channel ที่บันทึกไว้ทุกครั้งที่อัปเดต — ใช้ Rev. ล่าสุดคำนวณ Demand balance ของ Lot ถัดไปเสมอ</p>
+            <div class="table-wrap" id="lotOverviewTableWrap"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h3 id="allocationPanelTitle">จัดสรรโควต้าเริ่มต้น (Quota)</h3>
+              <span class="status-pill" id="allocationStatus">รอคำนวณ</span>
+            </div>
+            <div class="notice" id="allocationActualTotal"></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ช่องทาง</th>
+                    <th>Mode</th>
+                    <th>Demand</th>
+                    <th>แนะนำ</th>
+                    <th>จำนวนสุดท้าย</th>
+                    <th>เหตุผล</th>
+                  </tr>
+                </thead>
+                <tbody id="allocationRows"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+
+        <section class="view" id="historyView">
+          <div class="section-head">
+            <div>
+              <h2>ประวัติ</h2>
+              <p>ข้อมูลที่ prototype บันทึกไว้หลัง confirm lot</p>
+            </div>
+            <label class="field compact">
+              <span>เดือน</span>
+              <input id="historyMonth" type="month" />
+            </label>
+          </div>
+
+          <section class="panel lot-history-panel">
+            <h3>Lot การผลิต</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Lot</th>
+                    <th>ขนาด</th>
+                    <th>แผนเดิม</th>
+                    <th>ยอดปัจจุบัน</th>
+                    <th>Priority</th>
+                    <th>ในประเทศ</th>
+                    <th>SCM</th>
+                    <th>สถานะ</th>
+                    <th>ยืนยันเมื่อ</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="historyLots"></tbody>
+              </table>
+            </div>
+            <div class="pager" id="historyLotsPager"></div>
+          </section>
+
+          <div class="panel-stack">
+            <section class="panel">
+              <h3>บันทึกการรับสินค้า</h3>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Lot</th>
+                      <th>ขนาด</th>
+                      <th>ช่องทาง</th>
+                      <th>จำนวน</th>
+                      <th>แหล่งที่มา</th>
+                    </tr>
+                  </thead>
+                  <tbody id="historyReceived"></tbody>
+                </table>
+              </div>
+              <div class="pager" id="historyReceivedPager"></div>
+            </section>
+
+            <section class="panel">
+              <h3>SCM Buffer</h3>
+              <p>ยอดที่ยังไม่ตัดสินใจว่าจะให้ Channel ไหนของแต่ละ Lot — ถ้าจะปรับว่าให้ Channel ไหนไปเท่าไหร่ ให้กด "แก้ไข" ที่ Lot นั้นใน Lot การผลิต แล้วแก้จำนวนแต่ละ Channel ตรงๆ ได้เลย</p>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Lot</th>
+                      <th>ขนาด</th>
+                      <th>จำนวน</th>
+                    </tr>
+                  </thead>
+                  <tbody id="historyScm"></tbody>
+                </table>
+              </div>
+            </section>
+
+            <section class="panel">
+              <h3>บันทึกตรวจสอบ (Audit Log)</h3>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>เวลา</th>
+                      <th>การกระทำ</th>
+                      <th>รายการ</th>
+                      <th>หมายเหตุ</th>
+                    </tr>
+                  </thead>
+                  <tbody id="historyAudit"></tbody>
+                </table>
+              </div>
+              <div class="pager" id="historyAuditPager"></div>
+            </section>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="app.js?v=24"></script>
+  </body>
+</html>
