@@ -37,6 +37,8 @@ const AUTH_HASHES = [
   "8698616a6419549cd9c035d5e250c81c6cefff11ff31c9602bf2ff5aa3e06b7f",
   "9335bcf86fc2a92e06c1e41ca48a120b1f2e3285e274aa4136ca8e6201ba0eee",
   "ebdac3c98535aaf946e697680be79579e80a17d5e993ba9779cba0eae39a63ff",
+  "511425f1125b98b09c7b636c27a56b0be1fff185717d5233144fd02ddf0cddab",
+  "283f3aceea5cb2cbd51a2f0c66905752e51882cf977eee1bf9dc2eca500934db",
 ];
 
 async function hashText(text) {
