@@ -388,6 +388,19 @@ input[readonly] {
   font-weight: 700;
 }
 
+/* Hide the native +/- step buttons on number inputs in "สร้าง Lot" - they
+   only step by 1 ton at a time, which is useless for these quantities and
+   just gets in the way of pasting/typing real numbers. */
+#lotView input[type="number"]::-webkit-outer-spin-button,
+#lotView input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+#lotView input[type="number"] {
+  -moz-appearance: textfield;
+}
+
 input:focus,
 select:focus,
 textarea:focus,

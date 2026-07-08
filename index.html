@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Monthly Tracker</title>
-    <link rel="stylesheet" href="styles.css?v=17" />
+    <link rel="stylesheet" href="styles.css?v=18" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   </head>
   <body>
@@ -259,27 +259,50 @@
 
             <section class="panel">
               <div class="panel-head">
-                <h3>ขอบเขต Demand</h3>
-                <span id="scopeLabel" class="status-pill">ยังไม่เลือกเดือน/ขนาด</span>
+                <h3 id="allocationPanelTitle">จัดสรรโควต้าเริ่มต้น (Quota)</h3>
+                <span class="status-pill" id="allocationStatus">รอคำนวณ</span>
               </div>
-              <div class="summary-strip" id="scopeSummary"></div>
+              <div class="notice" id="allocationActualTotal"></div>
               <div class="table-wrap">
                 <table>
                   <thead>
                     <tr>
                       <th>ช่องทาง</th>
+                      <th>Mode</th>
                       <th>Demand</th>
-                      <th>รับแล้ว</th>
-                      <th>สัดส่วน</th>
-                      <th>เป้าหมาย</th>
-                      <th>ส่วนต่าง</th>
+                      <th>แนะนำ</th>
+                      <th>จำนวนสุดท้าย</th>
+                      <th>เหตุผล</th>
                     </tr>
                   </thead>
-                  <tbody id="scopeRows"></tbody>
+                  <tbody id="allocationRows"></tbody>
                 </table>
               </div>
             </section>
           </div>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h3>ขอบเขต Demand</h3>
+              <span id="scopeLabel" class="status-pill">ยังไม่เลือกเดือน/ขนาด</span>
+            </div>
+            <div class="summary-strip" id="scopeSummary"></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ช่องทาง</th>
+                    <th>Demand</th>
+                    <th>รับแล้ว</th>
+                    <th>สัดส่วน</th>
+                    <th>เป้าหมาย</th>
+                    <th>ส่วนต่าง</th>
+                  </tr>
+                </thead>
+                <tbody id="scopeRows"></tbody>
+              </table>
+            </div>
+          </section>
 
           <section class="panel" id="lotOverviewPanel" hidden>
             <div class="panel-head">
@@ -288,29 +311,6 @@
             </div>
             <p>Quota คือยอดโควต้าตั้งต้น ส่วน Rev.1, Rev.2, ... คือยอดที่ได้รับจริงต่อ Channel ที่บันทึกไว้ทุกครั้งที่อัปเดต — ใช้ Rev. ล่าสุดคำนวณ Demand balance ของ Lot ถัดไปเสมอ</p>
             <div class="table-wrap" id="lotOverviewTableWrap"></div>
-          </section>
-
-          <section class="panel">
-            <div class="panel-head">
-              <h3 id="allocationPanelTitle">จัดสรรโควต้าเริ่มต้น (Quota)</h3>
-              <span class="status-pill" id="allocationStatus">รอคำนวณ</span>
-            </div>
-            <div class="notice" id="allocationActualTotal"></div>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>ช่องทาง</th>
-                    <th>Mode</th>
-                    <th>Demand</th>
-                    <th>แนะนำ</th>
-                    <th>จำนวนสุดท้าย</th>
-                    <th>เหตุผล</th>
-                  </tr>
-                </thead>
-                <tbody id="allocationRows"></tbody>
-              </table>
-            </div>
           </section>
         </section>
 
@@ -410,6 +410,6 @@
     </div>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script src="app.js?v=27"></script>
+    <script src="app.js?v=29"></script>
   </body>
 </html>
