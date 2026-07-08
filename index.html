@@ -1,26 +1,28 @@
 <!doctype html>
-<html lang="th" xmlns:mso="urn:schemas-microsoft-com:office:office" xmlns:msdt="uuid:C2F41010-65B3-11d1-A29F-00AA00C14882">
+<html lang="th">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Demand Allocation Planner</title>
-    <link rel="stylesheet" href="styles.css?v=16" />
+    <title>Monthly Tracker</title>
+    <link rel="stylesheet" href="styles.css?v=17" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  
-<!--[if gte mso 9]><xml>
-<mso:CustomDocumentProperties>
-<mso:_dlc_DocId msdt:dt="string">KHRQNJ5WDJHY-2013423826-6299</mso:_dlc_DocId>
-<mso:_dlc_DocIdItemGuid msdt:dt="string">67a2dc1a-f82b-460f-86c4-d8dfe1b2b461</mso:_dlc_DocIdItemGuid>
-<mso:_dlc_DocIdUrl msdt:dt="string">https://tatasteelthailand.sharepoint.com/sites/SCM-FileShare/_layouts/15/DocIdRedir.aspx?ID=KHRQNJ5WDJHY-2013423826-6299, KHRQNJ5WDJHY-2013423826-6299</mso:_dlc_DocIdUrl>
-</mso:CustomDocumentProperties>
-</xml><![endif]-->
-</head>
+  </head>
   <body>
+    <div class="auth-overlay" id="authOverlay">
+      <form class="auth-card" id="authForm">
+        <h2>Monthly Tracker</h2>
+        <p>กรอกรหัสเพื่อเข้าใช้งาน</p>
+        <input id="authInput" type="password" inputmode="numeric" autocomplete="off" placeholder="รหัส" autofocus />
+        <button type="submit">เข้าใช้งาน</button>
+        <p class="auth-error" id="authError"></p>
+      </form>
+    </div>
+
     <div class="app-shell">
       <header class="topbar">
         <div>
-          <h1>Demand Allocation Planner</h1>
-          <p>Upload Demand รายเดือน วางแผน Lot และบันทึก ledger การจัดสรร</p>
+          <h1>Monthly Tracker</h1>
+          <p>ตัวช่วยติดตามงานประจำเดือน</p>
         </div>
         <div class="top-actions">
           <span id="syncStatus"></span>
@@ -408,6 +410,6 @@
     </div>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script src="app.js?v=24"></script>
+    <script src="app.js?v=27"></script>
   </body>
 </html>

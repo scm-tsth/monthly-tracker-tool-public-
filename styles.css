@@ -24,6 +24,57 @@
   box-sizing: border-box;
 }
 
+.auth-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--navy), var(--navy-dark));
+}
+
+.auth-overlay.hidden {
+  display: none;
+}
+
+.auth-card {
+  width: min(320px, calc(100vw - 32px));
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 28px 24px;
+  text-align: center;
+  box-shadow: var(--shadow);
+}
+
+.auth-card h2 {
+  margin-bottom: 6px;
+}
+
+.auth-card p {
+  margin-bottom: 16px;
+}
+
+.auth-card input {
+  text-align: center;
+  letter-spacing: 4px;
+  font-size: 18px;
+  margin-bottom: 12px;
+}
+
+.auth-card button {
+  width: 100%;
+}
+
+.auth-error {
+  color: var(--danger);
+  min-height: 18px;
+  font-size: 12px;
+  font-weight: 700;
+  margin-top: 10px;
+  margin-bottom: 0;
+}
+
 body {
   margin: 0;
   min-width: 320px;

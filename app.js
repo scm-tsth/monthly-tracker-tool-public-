@@ -1,4 +1,9 @@
 const STORAGE_KEY = "demandAllocationPlanner.phase1.v1";
+
+// Cloudflare Worker URL that backs GET/POST /api/state (see cf-worker/worker.js).
+// Fill this in after deploying the Worker - e.g. "https://monthly-tracker-api.YOURNAME.workers.dev".
+// Left blank, the app just runs on localStorage only (no team sync).
+const API_BASE = "https://monthly-tracker-api.moskople.workers.dev";
 const CHANNELS = ["Project", "Retail", "Direct", "Export", "CAB_SCSC", "CAB_NTS"];
 const DOMESTIC_CHANNELS = ["Project", "Retail", "Direct"];
 
@@ -20,6 +25,56 @@ const app = {
   selectedLotDias: [],
   editingLotId: null,
 };
+
+// --- Access gate ---------------------------------------------------------
+// A light deterrent, not real access control: the page is publicly
+// reachable, and this check runs entirely in the browser, so anyone who
+// views the page source can find these hashes. It only stops a casual
+// passer-by who doesn't dig further - never put anything here that
+// actually needs to stay secret.
+const AUTH_STORAGE_KEY = "monthlyTracker.auth.v1";
+const AUTH_HASHES = [
+  "8698616a6419549cd9c035d5e250c81c6cefff11ff31c9602bf2ff5aa3e06b7f",
+  "9335bcf86fc2a92e06c1e41ca48a120b1f2e3285e274aa4136ca8e6201ba0eee",
+  "ebdac3c98535aaf946e697680be79579e80a17d5e993ba9779cba0eae39a63ff",
+];
+
+async function hashText(text) {
+  const bytes = new TextEncoder().encode(text);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function isAuthed() {
+  return localStorage.getItem(AUTH_STORAGE_KEY) === "1";
+}
+
+function checkAuth() {
+  const overlay = $("authOverlay");
+  if (isAuthed()) {
+    overlay.classList.add("hidden");
+  } else {
+    overlay.classList.remove("hidden");
+    $("authInput").focus();
+  }
+}
+
+async function handleAuthSubmit(event) {
+  event.preventDefault();
+  const value = $("authInput").value.trim();
+  const hash = await hashText(value);
+  $("authInput").value = "";
+  if (AUTH_HASHES.includes(hash)) {
+    localStorage.setItem(AUTH_STORAGE_KEY, "1");
+    $("authError").textContent = "";
+    checkAuth();
+  } else {
+    $("authError").textContent = "รหัสไม่ถูกต้อง";
+    $("authInput").focus();
+  }
+}
 let lastLotDiaOptionsKey = null;
 let lastCalculatedDiaKey = null;
 
@@ -65,6 +120,9 @@ const pctFmt = new Intl.NumberFormat("en-US", { style: "percent", maximumFractio
 document.addEventListener("DOMContentLoaded", init);
 
 function init() {
+  $("authForm").addEventListener("submit", handleAuthSubmit);
+  checkAuth();
+
   const month = currentMonth();
   ["dashboardMonth", "demandMonth", "lotMonth", "historyMonth"].forEach((id) => {
     $(id).value = month;
@@ -169,8 +227,12 @@ function saveState() {
 let serverReachable = null; // null = not checked yet
 
 async function pullFromServer(showToastOnSuccess) {
+  if (!API_BASE) {
+    updateSyncStatusUI();
+    return;
+  }
   try {
-    const res = await fetch("/api/state", { cache: "no-store" });
+    const res = await fetch(`${API_BASE}/api/state`, { cache: "no-store" });
     if (!res.ok) throw new Error("bad response");
     const parsed = await res.json();
     serverReachable = true;
@@ -190,8 +252,9 @@ async function pullFromServer(showToastOnSuccess) {
 }
 
 async function pushToServer() {
+  if (!API_BASE) return;
   try {
-    const res = await fetch("/api/state", {
+    const res = await fetch(`${API_BASE}/api/state`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(app.state),
@@ -205,7 +268,10 @@ async function pushToServer() {
 
 function updateSyncStatusUI() {
   const el = $("syncStatus");
-  if (serverReachable === null) {
+  if (!API_BASE) {
+    el.textContent = "ยังไม่ตั้งค่า server กลาง (ใช้ข้อมูลในเครื่องนี้เท่านั้น)";
+    el.className = "status-pill plan";
+  } else if (serverReachable === null) {
     el.textContent = "กำลังเชื่อมต่อ server กลาง...";
     el.className = "status-pill progress";
   } else if (serverReachable) {
