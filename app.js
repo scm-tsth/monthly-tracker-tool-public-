@@ -166,6 +166,12 @@ function init() {
     "bufferPlanQty",
     "roundingIncrement",
   ].forEach((id) => $(id).addEventListener("input", refreshLotScope));
+  LOT_QTY_FIELD_SEQUENCE.forEach((id) => {
+    $(id).addEventListener("paste", (event) => {
+      event.preventDefault();
+      pasteIntoFieldSequence(LOT_QTY_FIELD_SEQUENCE, id, event.clipboardData.getData("text"));
+    });
+  });
   ["productionStart", "productionEnd"].forEach((id) => $(id).addEventListener("input", updateLotNo));
   $("suggestLotBtn").addEventListener("click", calculateLot);
   $("confirmLotBtn").addEventListener("click", () => (app.editingLotId ? saveLotRevision() : confirmLot()));
@@ -1125,6 +1131,38 @@ function pasteAllocationFinal(startIndex, text) {
     return;
   }
   renderAllocationPreview();
+  showToast(`วางจาก Excel ${applied} ช่องแล้ว`);
+}
+
+// Same anchor-cell convention as pasteAllocationFinal, but for a fixed
+// sequence of standalone number inputs (not a table column) - pasting a
+// column of numbers copied from Excel into any one of these fields fills
+// that field and the ones after it, in the given order.
+const LOT_QTY_FIELD_SEQUENCE = ["lotQty", "exportQty", "cabScscQty", "cabNtsQty", "bufferPlanQty"];
+
+function pasteIntoFieldSequence(fieldIds, startId, text) {
+  const startIndex = fieldIds.indexOf(startId);
+  if (startIndex < 0) return;
+  const lines = String(text || "")
+    .replace(/\r/g, "")
+    .split("\n")
+    .filter((line) => line.trim() !== "");
+  if (!lines.length) return;
+  let applied = 0;
+  lines.forEach((line, offset) => {
+    const fieldId = fieldIds[startIndex + offset];
+    if (!fieldId) return;
+    const cell = line.split("\t")[0].trim();
+    if (!cell) return;
+    const input = $(fieldId);
+    input.value = numberValue(cell);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    applied += 1;
+  });
+  if (!applied) {
+    showToast("อ่านตัวเลขจาก Excel ไม่ได้");
+    return;
+  }
   showToast(`วางจาก Excel ${applied} ช่องแล้ว`);
 }
 
