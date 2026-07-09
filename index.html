@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Monthly Tracker</title>
-    <link rel="stylesheet" href="styles.css?v=18" />
+    <link rel="stylesheet" href="styles.css?v=19" />
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   </head>
   <body>
@@ -188,6 +188,11 @@
               <p>User สร้าง Lot แล้วระบบคำนวณ allocation และ ledger ให้</p>
             </div>
             <div class="top-actions">
+              <label class="lot-select-label">แก้ไข/ปิด Lot:
+                <select id="lotEditSelect">
+                  <option value="">-- เลือก Lot --</option>
+                </select>
+              </label>
               <span class="status-pill progress" id="editingLotBadge" hidden>กำลังแก้ไข Lot เดิมอยู่</span>
               <button class="ghost" id="startNewLotBtn" type="button" hidden>เริ่ม Lot ใหม่ (ล้างฟอร์ม)</button>
               <span class="status-pill">ระบบคำนวณ Phase 2</span>
@@ -414,6 +419,6 @@
     </div>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script src="app.js?v=35"></script>
+    <script src="app.js?v=36"></script>
   </body>
 </html>

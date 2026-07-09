@@ -195,6 +195,20 @@ p {
   flex-wrap: wrap;
 }
 
+.lot-select-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.lot-select-label select {
+  width: auto;
+  min-width: 220px;
+  max-width: 320px;
+}
+
 .tabs {
   display: flex;
   gap: 6px;

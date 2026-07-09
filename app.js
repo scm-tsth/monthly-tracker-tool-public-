@@ -185,6 +185,10 @@ function init() {
   $("confirmLotBtn").addEventListener("click", () => (app.editingLotId ? saveLotRevision() : confirmLot()));
   $("finalConfirmLotBtn").addEventListener("click", confirmLotFinal);
   $("startNewLotBtn").addEventListener("click", startNewLot);
+  $("lotEditSelect").addEventListener("change", () => {
+    const lotId = $("lotEditSelect").value;
+    if (lotId) editLot(lotId);
+  });
 
   $("exportJsonBtn").addEventListener("click", exportJson);
   $("resetBtn").addEventListener("click", resetLocalData);
@@ -359,6 +363,33 @@ function renderAll() {
   renderLotDiaOptions();
   refreshLotScope();
   renderHistory();
+  renderLotEditSelect();
+}
+
+// Plain-text version of lotStatusBadge() for use inside a <select> option,
+// which can't render the colored <span> badge markup.
+function lotStatusText(lot) {
+  if (lot.finalConfirmedAt) return "ปิด Lot สมบูรณ์";
+  if (lot.revisions && lot.revisions.length) return `มี Rev. ${lot.revisions.length} รอบ`;
+  if (lot.actualConfirmedAt) return "ยอดจริง";
+  return "แผน";
+}
+
+// Quick-jump dropdown on the "สร้าง Lot" page itself so picking a lot to add
+// a Rev. to or close doesn't require switching to History and finding its
+// row first - just a shortcut into the same editLot() flow.
+function renderLotEditSelect() {
+  const select = $("lotEditSelect");
+  const lots = app.state.lots.slice().reverse();
+  select.innerHTML =
+    `<option value="">-- เลือก Lot --</option>` +
+    lots
+      .map(
+        (lot) =>
+          `<option value="${escapeAttr(lot.id)}">${escapeHtml(lot.lotNo)} (${escapeHtml(lot.dia)}) - ${lotStatusText(lot)}</option>`,
+      )
+      .join("");
+  select.value = app.editingLotId || "";
 }
 
 function renderDashboard() {
@@ -1368,6 +1399,7 @@ function resetLotFormMode() {
   $("lotOverviewPanel").hidden = true;
   $("editingLotBadge").hidden = true;
   $("startNewLotBtn").hidden = true;
+  $("lotEditSelect").value = "";
 }
 
 // Explicit escape hatch from edit mode, reachable without leaving the "สร้าง
@@ -1395,6 +1427,7 @@ function startNewLot() {
   $("allocationRows").innerHTML = "";
   $("editingLotBadge").hidden = true;
   $("startNewLotBtn").hidden = true;
+  $("lotEditSelect").value = "";
   renderLotDiaOptions();
   refreshLotScope();
   showToast("เริ่ม Lot ใหม่แล้ว (ล้างฟอร์มทั้งหมด)");
@@ -1453,6 +1486,7 @@ function editLot(lotId) {
   $("editingLotBadge").hidden = false;
   $("editingLotBadge").textContent = `กำลังแก้ไข ${lot.lotNo} อยู่`;
   $("startNewLotBtn").hidden = false;
+  $("lotEditSelect").value = lotId;
   showToast(`กำลังแก้ไข ${lot.lotNo}`);
 }
 
