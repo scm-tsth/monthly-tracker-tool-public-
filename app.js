@@ -79,6 +79,14 @@ async function handleAuthSubmit(event) {
 }
 let lastLotDiaOptionsKey = null;
 let lastCalculatedDiaKey = null;
+// Once true, changing a reference field (lotQty, Export, CAB, SCM Buffer,
+// rounding) stops auto-recalculating the Allocation Preview so it doesn't
+// clobber numbers the user already typed/pasted directly into the table.
+// Before that first manual touch, every reference-field change should
+// refresh the suggestion live - otherwise changing e.g. lotQty after the
+// first auto-calc silently leaves the table showing numbers for the old
+// quantity, which looks like the app forgot what you just typed.
+let allocationManuallyEdited = false;
 
 // Current page per paginated table, keyed by the table's tbody id. Tables
 // with unbounded growth (lot history, ledgers, audit log, import preview)
@@ -1004,11 +1012,12 @@ function refreshLotScope() {
   renderLotCalcStrip(breakdown);
 
   // Auto-fill the Allocation Preview the moment a valid size scope exists,
-  // instead of requiring the "Calculate" button as a first step. Only
-  // (re)generates when the size scope actually changed, so tweaking an
-  // unrelated field (buffer plan, rounding, ...) doesn't wipe out numbers
-  // already typed into the table.
-  if (dias.length && domesticDemand > 0 && diaKey !== lastCalculatedDiaKey) {
+  // instead of requiring the "Calculate" button as a first step. Keeps
+  // recalculating live on every reference-field change (lotQty, Export,
+  // CAB, SCM Buffer, rounding) until the user manually edits a cell in the
+  // table - only then does it stop, so it never wipes out numbers already
+  // typed/pasted directly into the table.
+  if (dias.length && domesticDemand > 0 && (diaKey !== lastCalculatedDiaKey || !allocationManuallyEdited)) {
     calculateLot();
   }
 }
@@ -1070,6 +1079,7 @@ function calculateLot() {
     { channel: "SCM_BUFFER", mode: "buffer_reserve", demand: 0, suggested: bufferPlan, finalQty: scmFinal, reason: "ปรับสมดุลอัตโนมัติหลังปัดเศษ" },
   ];
   lastCalculatedDiaKey = diaKey;
+  allocationManuallyEdited = false;
 
   renderAllocationPreview();
   $("confirmLotBtn").disabled = false;
@@ -1134,6 +1144,7 @@ function updateAllocationLine(event) {
   if (!line) return;
   if (event.target.classList.contains("allocation-final")) line.finalQty = numberValue(event.target.value);
   if (event.target.classList.contains("allocation-reason")) line.reason = event.target.value;
+  allocationManuallyEdited = true;
   renderAllocationPreview();
 }
 
@@ -1159,6 +1170,7 @@ function pasteAllocationFinal(startIndex, text) {
     showToast("อ่านตัวเลขจาก Excel ไม่ได้");
     return;
   }
+  allocationManuallyEdited = true;
   renderAllocationPreview();
   showToast(`วางจาก Excel ${applied} ช่องแล้ว`);
 }
@@ -1313,6 +1325,7 @@ function confirmLot() {
   saveState();
   app.currentAllocation = [];
   lastCalculatedDiaKey = null;
+  allocationManuallyEdited = false;
   $("confirmLotBtn").disabled = true;
   $("allocationStatus").textContent = "ยืนยันแล้ว";
   $("finalConfirmLotBtn").hidden = true;
@@ -1329,6 +1342,7 @@ function resetLotFormMode() {
   if (!app.editingLotId) return;
   app.editingLotId = null;
   lastCalculatedDiaKey = null;
+  allocationManuallyEdited = false;
   $("confirmLotBtn").textContent = "ยืนยัน Lot";
   $("confirmLotBtn").disabled = true;
   $("allocationStatus").textContent = "รอคำนวณ";
@@ -1353,6 +1367,7 @@ function startNewLot() {
   app.selectedLotDias = [];
   lastLotDiaOptionsKey = null;
   lastCalculatedDiaKey = null;
+  allocationManuallyEdited = false;
   $("lotNo").value = "";
   $("productionStart").value = "";
   $("productionEnd").value = "";
@@ -1405,6 +1420,10 @@ function editLot(lotId) {
     const val = latestLines[line.channel];
     if (val !== undefined) line.finalQty = numberValue(val);
   });
+  // Treat the overlaid saved values as already "manually edited" so tweaking
+  // a reference field afterward (e.g. lotQty) doesn't silently blow away the
+  // real recorded numbers with a fresh auto-suggestion.
+  allocationManuallyEdited = true;
   renderAllocationPreview();
 
   $("confirmLotBtn").textContent = "บันทึกเป็น Rev. ใหม่";
@@ -1578,6 +1597,7 @@ function saveLotRevision() {
   app.currentAllocation = [];
   app.editingLotId = null;
   lastCalculatedDiaKey = null;
+  allocationManuallyEdited = false;
   $("confirmLotBtn").textContent = "ยืนยัน Lot";
   $("confirmLotBtn").disabled = true;
   $("allocationStatus").textContent = "รอคำนวณ";
