@@ -862,9 +862,17 @@ async function parseXlsxFile(file) {
 // user sees both and decides how to handle it themselves.
 function renderLotDiaOptions() {
   const month = $("lotMonth").value || currentMonth();
-  const matGroups = [...new Set(app.state.demandRows.filter((row) => row.month === month).map(matGroupOf))]
-    .filter(Boolean)
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const demandMatGroups = [...new Set(app.state.demandRows.filter((row) => row.month === month).map(matGroupOf))].filter(Boolean);
+  // While editing an existing lot, also keep its own selected group(s) as
+  // options even if they're not in this month's current demand data - e.g. a
+  // lot created before the Mat.Group naming existed (stored a plain size like
+  // "16"), or whose month's demand was later re-imported without that exact
+  // group. Otherwise the selection silently empties out on edit and leaves
+  // the Allocation Preview table blank. Restricted to edit mode so switching
+  // months normally still drops stale selections as before.
+  const matGroups = [...new Set([...demandMatGroups, ...(app.editingLotId ? app.selectedLotDias : [])])].sort((a, b) =>
+    a.localeCompare(b, undefined, { numeric: true }),
+  );
   const key = `${month}|${matGroups.join(",")}`;
   if (key === lastLotDiaOptionsKey) return;
   lastLotDiaOptionsKey = key;
@@ -1045,7 +1053,14 @@ function calculateLot() {
     app.state.demandRows.filter((row) => row.month === month && dias.includes(matGroupOf(row))),
   );
   const domesticDemand = DOMESTIC_CHANNELS.reduce((n, channel) => n + totals[channel], 0);
-  if (!domesticDemand) {
+  // While editing an existing lot, don't abort just because this Mat.Group
+  // scope has no matching demand right now (e.g. a legacy lot whose dia
+  // predates the Mat.Group naming, or whose month's demand was re-imported
+  // without that exact group) - build the row skeleton anyway with 0 as the
+  // suggestion baseline, since editLot() immediately overlays the lot's own
+  // saved values on top of it. Aborting here would leave the table blank
+  // with nothing to overlay onto.
+  if (!domesticDemand && !app.editingLotId) {
     showToast("ไม่พบ demand ของ Project/Retail/Direct สำหรับ size ที่เลือก");
     return;
   }
