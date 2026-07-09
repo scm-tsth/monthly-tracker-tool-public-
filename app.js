@@ -176,6 +176,7 @@ function init() {
   $("suggestLotBtn").addEventListener("click", calculateLot);
   $("confirmLotBtn").addEventListener("click", () => (app.editingLotId ? saveLotRevision() : confirmLot()));
   $("finalConfirmLotBtn").addEventListener("click", confirmLotFinal);
+  $("startNewLotBtn").addEventListener("click", startNewLot);
 
   $("exportJsonBtn").addEventListener("click", exportJson);
   $("resetBtn").addEventListener("click", resetLocalData);
@@ -371,7 +372,7 @@ function renderDashboard() {
     byDia
       .map(
         (row) => `<tr>
-          <td class="text">${escapeHtml(row.dia || "-")}</td>
+          <td class="text">${escapeHtml(row.matGroup || "-")}</td>
           <td>${fmtQty(row.Project)}</td>
           <td>${fmtQty(row.Retail)}</td>
           <td>${fmtQty(row.Direct)}</td>
@@ -451,20 +452,31 @@ function summarizeDemand(rows) {
   };
 }
 
+// Mat.Group = category + size stuck together (e.g. "RB12", "DB16") - falls
+// back to the size alone for rows imported before the Cat. column existed.
+// This is the scope key used throughout Create Lot now (not raw size alone),
+// so RB12 and DB12 show up as two distinct, separately selectable groups
+// instead of being silently merged into one "12" bucket.
+function matGroupOf(row) {
+  const dia = textValue(row.dia) || "-";
+  const cat = textValue(row.cat).trim().toUpperCase();
+  return cat ? `${cat}${dia}` : dia;
+}
+
 function summarizeDemandByDia(rows) {
   const map = new Map();
   rows.forEach((row) => {
-    const dia = textValue(row.dia) || "-";
-    if (!map.has(dia)) {
-      map.set(dia, { dia, Project: 0, Retail: 0, Direct: 0, Export: 0, CAB_SCSC: 0, CAB_NTS: 0, total: 0 });
+    const matGroup = matGroupOf(row);
+    if (!map.has(matGroup)) {
+      map.set(matGroup, { matGroup, Project: 0, Retail: 0, Direct: 0, Export: 0, CAB_SCSC: 0, CAB_NTS: 0, total: 0 });
     }
-    const bucket = map.get(dia);
+    const bucket = map.get(matGroup);
     CHANNELS.forEach((channel) => {
       bucket[channel] += numberValue(row[channel]);
       bucket.total += numberValue(row[channel]);
     });
   });
-  return [...map.values()].sort((a, b) => numberValue(a.dia) - numberValue(b.dia));
+  return [...map.values()].sort((a, b) => a.matGroup.localeCompare(b.matGroup, undefined, { numeric: true }));
 }
 
 function handleDragOver(event) {
@@ -697,13 +709,24 @@ function inferDemandRows(grid, month, sourceName) {
     if (/total/i.test(`${plant} ${code} ${grade}`)) continue;
     if (!code && !dia) continue;
 
+    // Only DB (Deformed Bar) and RB (Round Bar) are in scope for this
+    // planner - other categories (ANGLE, CB, CHANNEL, SBQ, DBs/RBs variants,
+    // etc.) get dropped entirely at import, not just hidden. Only applies
+    // when the source file actually has a Cat./Category column - files
+    // without one (e.g. the 16mm sample, plain CSV) are unaffected.
+    const cat = textValue(row[headerMap.cat]);
+    if (headerMap.cat !== undefined) {
+      const catUpper = cat.trim().toUpperCase();
+      if (catUpper !== "DB" && catUpper !== "RB") continue;
+    }
+
     const cabQty = sumHeaderCols(row, headerMap.cabCols);
     const isNts = /^NTS/i.test(plant);
     const demandRow = {
       id: uid("DMD"),
       month,
       plant,
-      cat: textValue(row[headerMap.cat]),
+      cat,
       dia,
       grade,
       length: textValue(row[headerMap.length]),
@@ -821,24 +844,28 @@ async function parseXlsxFile(file) {
   throw new Error("ไม่พบ worksheet ที่มีหัวตาราง demand");
 }
 
-// A lot can produce more than one size together (e.g. 15mm rolled with 16mm on
-// the same pass) - user ticks every size this lot covers. The combined set is
-// treated as one scope for demand/cumulative-balancing purposes, so the same
-// size grouping should be used consistently across the month.
+// A lot can produce more than one Mat.Group together (e.g. RB12 rolled with
+// DB12 on the same pass) - user ticks every group this lot covers. The
+// combined set is treated as one scope for demand/cumulative-balancing
+// purposes, so the same grouping should be used consistently across the
+// month. Grouping by Mat.Group (category + size, e.g. "RB12" vs "DB12")
+// rather than size alone means two different material groups at the same
+// size never get silently merged into one checkbox - if both exist, the
+// user sees both and decides how to handle it themselves.
 function renderLotDiaOptions() {
   const month = $("lotMonth").value || currentMonth();
-  const dias = [...new Set(app.state.demandRows.filter((row) => row.month === month).map((row) => row.dia))]
+  const matGroups = [...new Set(app.state.demandRows.filter((row) => row.month === month).map(matGroupOf))]
     .filter(Boolean)
-    .sort((a, b) => numberValue(a) - numberValue(b));
-  const key = `${month}|${dias.join(",")}`;
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const key = `${month}|${matGroups.join(",")}`;
   if (key === lastLotDiaOptionsKey) return;
   lastLotDiaOptionsKey = key;
-  app.selectedLotDias = app.selectedLotDias.filter((d) => dias.includes(d));
+  app.selectedLotDias = app.selectedLotDias.filter((d) => matGroups.includes(d));
   $("lotDiaOptions").innerHTML =
-    dias
+    matGroups
       .map(
-        (dia) =>
-          `<label class="dia-check"><input type="checkbox" value="${escapeAttr(dia)}" ${app.selectedLotDias.includes(dia) ? "checked" : ""}/>${escapeHtml(dia)} mm</label>`,
+        (matGroup) =>
+          `<label class="dia-check"><input type="checkbox" value="${escapeAttr(matGroup)}" ${app.selectedLotDias.includes(matGroup) ? "checked" : ""}/>${escapeHtml(matGroup)}</label>`,
       )
       .join("") || '<span class="notice">ยังไม่มี Demand</span>';
   document.querySelectorAll("#lotDiaOptions input[type=checkbox]").forEach((cb) => {
@@ -853,7 +880,7 @@ function renderLotDiaOptions() {
 }
 
 function getSelectedDias() {
-  return app.selectedLotDias.slice().sort((a, b) => numberValue(a) - numberValue(b));
+  return app.selectedLotDias.slice().sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 }
 
 function diaKeyFromList(dias) {
@@ -947,13 +974,13 @@ function refreshLotScope() {
   const month = $("lotMonth").value || currentMonth();
   const dias = getSelectedDias();
   const diaKey = diaKeyFromList(dias);
-  const demandRows = app.state.demandRows.filter((row) => row.month === month && dias.includes(row.dia));
+  const demandRows = app.state.demandRows.filter((row) => row.month === month && dias.includes(matGroupOf(row)));
   const totals = summarizeDemand(demandRows);
   const received = receivedTotals(month, diaKey, app.editingLotId);
   const domesticDemand = DOMESTIC_CHANNELS.reduce((n, channel) => n + totals[channel], 0);
   const breakdown = computeLotBreakdown();
   const targets = scopeTargets(totals, received, breakdown.domesticBase);
-  $("scopeLabel").textContent = dias.length ? `${month} / ${diaKey}mm` : "ยังไม่เลือกเดือน/ขนาด";
+  $("scopeLabel").textContent = dias.length ? `${month} / ${diaKey}` : "ยังไม่เลือกเดือน/ขนาด";
   $("scopeSummary").innerHTML = [
     summaryItem("Demand ในประเทศ", domesticDemand),
     summaryItem("รับแล้ว (ในประเทศ)", DOMESTIC_CHANNELS.reduce((n, channel) => n + received[channel], 0)),
@@ -1005,7 +1032,9 @@ function calculateLot() {
     return;
   }
   const diaKey = diaKeyFromList(dias);
-  const totals = summarizeDemand(app.state.demandRows.filter((row) => row.month === month && dias.includes(row.dia)));
+  const totals = summarizeDemand(
+    app.state.demandRows.filter((row) => row.month === month && dias.includes(matGroupOf(row))),
+  );
   const domesticDemand = DOMESTIC_CHANNELS.reduce((n, channel) => n + totals[channel], 0);
   if (!domesticDemand) {
     showToast("ไม่พบ demand ของ Project/Retail/Direct สำหรับ size ที่เลือก");
@@ -1308,6 +1337,37 @@ function resetLotFormMode() {
   $("allocationRows").innerHTML = "";
   $("finalConfirmLotBtn").hidden = true;
   $("lotOverviewPanel").hidden = true;
+  $("editingLotBadge").hidden = true;
+  $("startNewLotBtn").hidden = true;
+}
+
+// Explicit escape hatch from edit mode, reachable without leaving the "สร้าง
+// Lot" page - just re-ticking a different Mat.Group or retyping dates while
+// still editing an old lot does NOT clear app.editingLotId on its own, so
+// without this, "บันทึกเป็น Rev. ใหม่" would silently save over the lot you
+// meant to leave behind instead of creating a new one.
+function startNewLot() {
+  resetLotFormMode();
+  app.editingLotId = null;
+  app.currentAllocation = [];
+  app.selectedLotDias = [];
+  lastLotDiaOptionsKey = null;
+  lastCalculatedDiaKey = null;
+  $("lotNo").value = "";
+  $("productionStart").value = "";
+  $("productionEnd").value = "";
+  $("lotQty").value = "";
+  $("exportQty").value = "";
+  $("cabScscQty").value = "";
+  $("cabNtsQty").value = "";
+  $("bufferPlanQty").value = "";
+  $("lotNote").value = "";
+  $("allocationRows").innerHTML = "";
+  $("editingLotBadge").hidden = true;
+  $("startNewLotBtn").hidden = true;
+  renderLotDiaOptions();
+  refreshLotScope();
+  showToast("เริ่ม Lot ใหม่แล้ว (ล้างฟอร์มทั้งหมด)");
 }
 
 // Confirmed lots are not locked - loads a lot's saved values back into the
@@ -1356,6 +1416,9 @@ function editLot(lotId) {
   renderLotOverview(lot);
   $("allocationPanelTitle").textContent = "ปรับตัวเลขให้เป็นยอดปัจจุบัน (บันทึกเป็น Rev. ใหม่)";
   $("allocationStatus").textContent = "กำลังแก้ไข Lot";
+  $("editingLotBadge").hidden = false;
+  $("editingLotBadge").textContent = `กำลังแก้ไข ${lot.lotNo} อยู่`;
+  $("startNewLotBtn").hidden = false;
   showToast(`กำลังแก้ไข ${lot.lotNo}`);
 }
 
@@ -1521,6 +1584,8 @@ function saveLotRevision() {
   $("allocationPanelTitle").textContent = "จัดสรรโควต้าเริ่มต้น (Quota)";
   $("finalConfirmLotBtn").hidden = true;
   $("lotOverviewPanel").hidden = true;
+  $("editingLotBadge").hidden = true;
+  $("startNewLotBtn").hidden = true;
   renderAll();
   setView("history");
   showToast(`บันทึก Rev.${revision.revisionNo} ของ ${lotNo} แล้ว`);

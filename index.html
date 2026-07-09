@@ -64,7 +64,7 @@
                 <table>
                   <thead>
                     <tr>
-                      <th>ขนาด</th>
+                      <th>Mat.Group</th>
                       <th>Project</th>
                       <th>Retail</th>
                       <th>Direct</th>
@@ -187,7 +187,11 @@
               <h2>สร้าง Lot</h2>
               <p>User สร้าง Lot แล้วระบบคำนวณ allocation และ ledger ให้</p>
             </div>
-            <span class="status-pill">ระบบคำนวณ Phase 2</span>
+            <div class="top-actions">
+              <span class="status-pill progress" id="editingLotBadge" hidden>กำลังแก้ไข Lot เดิมอยู่</span>
+              <button class="ghost" id="startNewLotBtn" type="button" hidden>เริ่ม Lot ใหม่ (ล้างฟอร์ม)</button>
+              <span class="status-pill">ระบบคำนวณ Phase 2</span>
+            </div>
           </div>
 
           <div class="lot-layout">
@@ -198,7 +202,7 @@
                   <input id="lotMonth" type="month" />
                 </label>
                 <label class="field wide">
-                  <span>ขนาด (Dia) — เลือกได้หลายขนาดถ้าผลิตพร้อมกันในล็อตเดียว</span>
+                  <span>Mat.Group — เลือกได้หลายกลุ่มถ้าผลิตพร้อมกันในล็อตเดียว (เช่น RB12 กับ DB12 แยกกันให้เลือกเอง)</span>
                   <div id="lotDiaOptions" class="dia-checklist"></div>
                 </label>
                 <label class="field">
@@ -410,6 +414,6 @@
     </div>
 
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
-    <script src="app.js?v=29"></script>
+    <script src="app.js?v=32"></script>
   </body>
 </html>
